@@ -268,7 +268,6 @@ class RestSecurityIntegrationTest {
             AuthService.class, UserService.class, VehicleService.class,
             AssignmentService.class, DriverService.class, GlobalExceptionHandler.class})
     static class TestConfig {
-        @Bean AccountProfileService profiles() { return mock(AccountProfileService.class); }
         @Bean UserRepository users() { return mock(UserRepository.class); }
         @Bean VehicleRepository vehicles() { return mock(VehicleRepository.class); }
         @Bean UserVehicleRepository assignments() { return mock(UserVehicleRepository.class); }

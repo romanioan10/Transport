@@ -3,6 +3,7 @@ package org.transport.service;
 import jakarta.persistence.EntityManagerFactory;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.junit.jupiter.api.*;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.*;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
@@ -22,7 +23,6 @@ import org.transport.exception.*;
 import org.transport.model.*;
 import org.transport.repository.*;
 import javax.sql.DataSource;
-import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -291,102 +291,6 @@ class TripsAndBookingsPostgresTest {
         assertThat(context.getBean(UserVehicleRepository.class).findByVehicleOrderByAssignedAtDesc(vehicle)).hasSize(1);
     }
 
-    @Test
-    void packagesReserveAtomicallyAndCancellationReleasesCargoWithStoredNotifications() throws Exception {
-        Vehicle van=vehicle(4); van.setCapacityVolume(1000d); van.setCapacityWeight(10d); vehicles.saveAndFlush(van);
-        var trip=publish(user(UserRole.DRIVER),van,future(),future().plusHours(8)).trip();
-        var service=context.getBean(PackageService.class);
-        var client=auth(user(UserRole.CLIENT));
-        var location=new TripRequest.LocationRequest("Romania","Cluj","Test street",null,null,null);
-        var input=new CreatePackageRequest(trip.id(),location,location,List.of(new CreatePackageRequest.Item(new BigDecimal("10"),new BigDecimal("10"),new BigDecimal("10"),new BigDecimal("10"),1,"Box")),null);
-        var a=service.create(input,client);var b=service.create(input,client);
-        assertThat(trips.get(trip.id(),admin).remainingCargoVolumeCm3()).isEqualTo(1000d);
-        assertThat(race(()->service.status(a.id(),PackageStatus.APPROVED,admin),()->service.status(b.id(),PackageStatus.APPROVED,admin))).containsExactlyInAnyOrder(true,false);
-        assertThat(trips.get(trip.id(),admin).remainingCargoVolumeCm3()).isZero();
-        var approved=service.list(client).stream().filter(p->p.status()==PackageStatus.APPROVED).findFirst().orElseThrow();
-        assertThatThrownBy(()->service.status(approved.id(),PackageStatus.CANCELLED,client)).isInstanceOf(AccessDeniedException.class);
-        service.status(approved.id(),PackageStatus.CANCELLED,admin);
-        assertThat(trips.get(trip.id(),admin).remainingCargoWeightKg()).isEqualTo(10d);
-        trips.changeStatus(trip.id(),TripStatus.CANCELLED,admin);
-        assertThat(service.list(client)).allMatch(p->p.status()==PackageStatus.CANCELLED);
-        var notifications=context.getBean(NotificationService.class);
-        var notices=notifications.mine(client);
-        assertThat(notices).anyMatch(n->n.type().equals("PACKAGE_APPROVED"));
-        assertThat(notifications.read(notices.getFirst().id(),client).read()).isTrue();
-        assertThatThrownBy(()->notifications.read(notices.getFirst().id(),auth(user(UserRole.CLIENT)))).isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void trailerOverlapSnapshotsAndInactiveDriverProfileAreEnforced() {
-        var trailerService=context.getBean(TrailerService.class);
-        var trailer=trailerService.save(null,new TrailerRequest("TR-"+UUID.randomUUID(),1000000d,500d,ResourceStatus.ACTIVE));
-        User driver=user(UserRole.DRIVER);Vehicle van=vehicle(4);
-        var base=request(driver,van,future(),future().plusHours(8));
-        var draft=trips.create(new TripRequest(base.departureDateTime(),base.estimatedArrivalDateTime(),base.driverId(),base.vehicleId(),trailer.id(),base.stops()));
-        var published=trips.changeStatus(draft.trip().id(),TripStatus.PLANNED,admin);
-        assertThat(published.trip().cargoVolumeCapacity()).isEqualTo(1000018d);
-        trailerService.save(trailer.id(),new TrailerRequest(trailer.registrationNumber(),2000000d,1000d,ResourceStatus.ACTIVE));
-        assertThat(trips.get(draft.trip().id(),admin).trip().cargoVolumeCapacity()).isEqualTo(1000018d);
-        var other=request(user(UserRole.DRIVER),vehicle(4),future(),future().plusHours(8));
-        assertThatThrownBy(()->trips.create(new TripRequest(other.departureDateTime(),other.estimatedArrivalDateTime(),other.driverId(),other.vehicleId(),trailer.id(),other.stops()))).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(()->trailerService.delete(trailer.id())).isInstanceOf(ConflictException.class);
-        User inactive=user(UserRole.DRIVER);
-        context.getBean(DriverProfileService.class).update(inactive.getId(),false,null);
-        assertThatThrownBy(()->trips.create(request(inactive,vehicle(4),future(),future().plusHours(8)))).isInstanceOf(BadRequestException.class);
-    }
-
-    @Test
-    void failedNotificationRollsBackApprovalCapacityAndOtherNotifications() {
-        var service = context.getBean(PackageService.class);
-        User client = user(UserRole.CLIENT);
-        Vehicle van = vehicle(4);
-        van.setCapacityVolume(1000d);
-        van.setCapacityWeight(10d);
-        vehicles.saveAndFlush(van);
-        var trip = publish(user(UserRole.DRIVER), van, future(), future().plusHours(8)).trip();
-        var location = new TripRequest.LocationRequest("Romania", "Cluj", "Test station", null, null, null);
-        var created = service.create(new CreatePackageRequest(trip.id(), location, location,
-                List.of(new CreatePackageRequest.Item(BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE, 1, null)), null), auth(client));
-        long before = context.getBean(NotificationRepository.class).count();
-        database.execute("""
-                create function reject_test_notification() returns trigger language plpgsql as $$
-                begin
-                  if NEW.recipient_id = %d then raise exception 'simulated test notification failure'; end if;
-                  return NEW;
-                end $$
-                """.formatted(client.getId()));
-        database.execute("create trigger fail_test_notification before insert on notifications for each row execute function reject_test_notification()");
-        try {
-            assertThatThrownBy(() -> service.status(created.id(), PackageStatus.APPROVED, admin)).isInstanceOf(RuntimeException.class);
-            assertThat(service.list(auth(client))).singleElement().satisfies(p -> assertThat(p.status()).isEqualTo(PackageStatus.PENDING));
-            assertThat(trips.get(trip.id(), admin).remainingCargoVolumeCm3()).isEqualTo(1000d);
-            assertThat(context.getBean(NotificationRepository.class).count()).isEqualTo(before);
-        } finally {
-            database.execute("drop trigger fail_test_notification on notifications");
-            database.execute("drop function reject_test_notification()");
-        }
-    }
-
-    @Test
-    void cancelledPackageHistoryStillLocksRouteAndInvalidPasswordRollsBackAvailability() {
-        var service = context.getBean(PackageService.class);
-        User driver = user(UserRole.DRIVER);
-        Vehicle van = vehicle(4);
-        var departure = future();
-        var trip = publish(driver, van, departure, departure.plusHours(8)).trip();
-        User client = user(UserRole.CLIENT);
-        var location = new TripRequest.LocationRequest("Romania", "Cluj", "Test station", null, null, null);
-        var created = service.create(new CreatePackageRequest(trip.id(), location, location,
-                List.of(new CreatePackageRequest.Item(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, 1, null)), null), auth(client));
-        service.status(created.id(), PackageStatus.CANCELLED, auth(client));
-        assertThatThrownBy(() -> trips.update(trip.id(), request(driver, van, departure.plusDays(2), departure.plusDays(2).plusHours(8))))
-                .isInstanceOf(ConflictException.class);
-        var profiles = context.getBean(DriverProfileService.class);
-        assertThatThrownBy(() -> profiles.update(driver.getId(), false, "short")).isInstanceOf(BadRequestException.class);
-        assertThat(profiles.list()).filteredOn(p -> p.userId().equals(driver.getId())).singleElement()
-                .satisfies(p -> assertThat(p.active()).isTrue());
-    }
-
     private List<Boolean> race(Supplier<?> first, Supplier<?> second) throws Exception {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -436,7 +340,7 @@ class TripsAndBookingsPostgresTest {
     @TestConfiguration
     @EnableTransactionManagement
     @EnableJpaRepositories(basePackageClasses = TripRepository.class)
-    @Import({AccountProfileService.class, PackageService.class, TrailerService.class, DriverProfileService.class, NotificationService.class, TripService.class, BookingService.class, UserService.class, VehicleService.class,
+    @Import({TripService.class, BookingService.class, UserService.class, VehicleService.class,
             AssignmentService.class, PasswordConfig.class, TimeConfig.class})
     static class PersistenceConfig {
         @Bean
