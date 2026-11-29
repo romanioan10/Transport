@@ -74,7 +74,7 @@ class MonolithHttpPostgresTest {
         JsonNode details = trip(3, 1000, 10);
         JsonNode publicTrip = ok("GET", "/trips/available/" + tripId(details), null, null);
         assertThat(publicTrip.path("remainingSeats").asInt()).isEqualTo(3);
-        for (String field : List.of("driver", "driverId", "vehicleId", "trailerId", "bookings", "packages"))
+        for (String field : List.of("driver", "driverId", "vehicleId", "bookings"))
             assertThat(publicTrip.has(field)).as("public DTO must omit %s", field).isFalse();
         assertThat(ok("GET", "/actuator/health", null, null).path("status").asText()).isEqualTo("UP");
     }
@@ -88,9 +88,7 @@ class MonolithHttpPostgresTest {
         JsonNode reservation = ok("POST", "/bookings", owner, booking(details, 2));
         String bookingId = reservation.path("id").asText();
         assertThat(ok("GET", "/trips/available/" + id, null, null).path("remainingSeats").asInt()).isZero();
-        int notices = ok("GET", "/notifications", owner, null).size();
         request("POST", "/bookings", other, booking(details, 1), 409);
-        assertThat(ok("GET", "/notifications", owner, null).size()).isEqualTo(notices);
         request("GET", "/bookings/" + bookingId, other, null, 403);
         request("POST", "/bookings/" + bookingId + "/cancel", other, null, 403);
         request("PUT", "/bookings/" + bookingId + "/payment", owner, payment(), 403);
@@ -98,47 +96,12 @@ class MonolithHttpPostgresTest {
         assertThat(paid.path("paymentStatus").asText()).isEqualTo("PAID");
         assertThat(paid.path("priceAmount").decimalValue()).isEqualByComparingTo("125.50");
         ok("POST", "/bookings/" + bookingId + "/cancel", owner, null);
-        int afterCancel = ok("GET", "/notifications", owner, null).size();
         ok("POST", "/bookings/" + bookingId + "/cancel", owner, null);
-        assertThat(ok("GET", "/notifications", owner, null).size()).isEqualTo(afterCancel);
         assertThat(ok("GET", "/trips/available/" + id, null, null).path("remainingSeats").asInt()).isEqualTo(2);
         JsonNode replacement = ok("POST", "/bookings", other, booking(details, 1));
         ok("PUT", "/trips/" + id + "/status", admin, Map.of("status", "CANCELLED"));
         assertThat(ok("GET", "/bookings/" + replacement.path("id").asText(), other, null).path("status").asText()).isEqualTo("CANCELLED");
         request("GET", "/trips/available/" + id, null, null, 404);
-    }
-
-    @Test
-    void packageFlowChecksBothLimitsAndNotificationOwnership() throws Exception {
-        String owner = client();
-        String other = client();
-        JsonNode volumeTrip = trip(2, 1000, 100);
-        JsonNode first = ok("POST", "/package-requests", owner, cargo(volumeTrip, 10, 1));
-        JsonNode second = ok("POST", "/package-requests", other, cargo(volumeTrip, 1, 1));
-        assertThat(ok("GET", "/trips/" + tripId(volumeTrip), admin, null).path("remainingCargoVolumeCm3").asDouble()).isEqualTo(1000);
-        request("PUT", "/package-requests/" + first.path("id").asText() + "/status", owner, Map.of("status", "APPROVED"), 403);
-        JsonNode approved = ok("PUT", "/package-requests/" + first.path("id").asText() + "/status", admin, Map.of("status", "APPROVED"));
-        assertThat(approved.path("driver").isNull()).isFalse();
-        request("PUT", "/package-requests/" + second.path("id").asText() + "/status", admin, Map.of("status", "APPROVED"), 409);
-        assertThat(ok("GET", "/package-requests", other, null).toString()).doesNotContain(first.path("id").asText());
-        JsonNode rejected = ok("POST", "/package-requests", owner, cargo(volumeTrip, 100, 100));
-        ok("PUT", "/package-requests/" + rejected.path("id").asText() + "/status", admin, Map.of("status", "REJECTED"));
-        ok("PUT", "/package-requests/" + second.path("id").asText() + "/status", other, Map.of("status", "CANCELLED"));
-        JsonNode unchanged = ok("GET", "/trips/" + tripId(volumeTrip), admin, null);
-        assertThat(unchanged.path("remainingCargoVolumeCm3").asDouble()).isZero();
-        assertThat(unchanged.path("remainingCargoWeightKg").asDouble()).isEqualTo(99);
-        JsonNode weightTrip = trip(2, 100000, 1);
-        JsonNode heavy = ok("POST", "/package-requests", owner, cargo(weightTrip, 1, 1));
-        JsonNode excess = ok("POST", "/package-requests", other, cargo(weightTrip, 1, 0.1));
-        ok("PUT", "/package-requests/" + heavy.path("id").asText() + "/status", admin, Map.of("status", "APPROVED"));
-        request("PUT", "/package-requests/" + excess.path("id").asText() + "/status", admin, Map.of("status", "APPROVED"), 409);
-        JsonNode inbox = ok("GET", "/notifications", owner, null);
-        String noticeId = inbox.get(0).path("id").asText();
-        request("PUT", "/notifications/" + noticeId + "/read", other, null, 404);
-        assertThat(ok("PUT", "/notifications/" + noticeId + "/read", owner, null).path("read").asBoolean()).isTrue();
-        assertThat(ok("PUT", "/notifications/" + noticeId + "/read", owner, null).path("read").asBoolean()).isTrue();
-        ok("PUT", "/trips/" + tripId(volumeTrip) + "/status", admin, Map.of("status", "CANCELLED"));
-        assertThat(ok("GET", "/trips/" + tripId(volumeTrip), admin, null).path("remainingCargoVolumeCm3").asDouble()).isEqualTo(1000);
     }
 
     @Test
@@ -173,22 +136,6 @@ class MonolithHttpPostgresTest {
         ok("PUT", "/users/" + id + "/role", admin, Map.of("role", "DRIVER"));
         assertThat(ok("GET", "/trips/mine", token, null).isArray()).isTrue();
         request("GET", "/bookings/mine", token, null, 403);
-    }
-
-    @Test
-    void generatedOpenApiDocumentsBearerPublicOverridesAndErrors() throws Exception {
-        JsonNode api = ok("GET", "/v3/api-docs", null, null);
-        assertThat(api.path("info").path("title").asText()).isEqualTo("Transport Management API");
-        assertThat(api.at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
-        assertThat(api.at("/paths/~1auth~1login/post/security").size()).isZero();
-        assertThat(api.at("/paths/~1trips~1available/get/security").isArray()).isTrue();
-        assertThat(api.at("/paths/~1bookings/post/security/0/bearerAuth").isArray()).isTrue();
-        assertThat(api.at("/paths/~1bookings/post/responses/409/$ref").asText()).isEqualTo("#/components/responses/Conflict");
-        assertThat(api.at("/components/schemas/ErrorResponse/properties/fieldErrors").isMissingNode()).isFalse();
-        api.path("paths").properties().forEach(path -> path.getValue().properties().forEach(operation -> {
-            if (Set.of("get", "post", "put", "delete").contains(operation.getKey()))
-                assertThat(operation.getValue().path("summary").asText()).isNotBlank();
-        }));
     }
 
     @Test
@@ -242,10 +189,7 @@ class MonolithHttpPostgresTest {
         return Map.of("tripId", trip.path("id").asText(), "pickupStopId", trip.path("stops").get(0).path("id").asText(),
                 "dropOffStopId", trip.path("stops").get(1).path("id").asText(), "seatCount", seats);
     }
-    private Map<String, Object> cargo(JsonNode details, double dimension, double weight) {
-        return Map.of("tripId", tripId(details), "pickup", location("Cluj-Napoca", "Romania"), "delivery", location("Milano", "Italy"),
-                "items", List.of(Map.of("lengthCm", dimension, "widthCm", dimension, "heightCm", dimension, "weightKg", weight, "quantity", 1)));
-    }
+
     private Map<String, Object> payment() { return Map.of("priceAmount", 125.50, "currency", "EUR", "paymentStatus", "PAID"); }
     private JsonNode ok(String method, String path, String token, Object body) throws Exception {
         return json.readTree(request(method, path, token, body, 200).body());

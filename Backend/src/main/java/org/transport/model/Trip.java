@@ -27,8 +27,6 @@ public class Trip extends UuidEntity {
     private User driver;
     @ManyToOne(fetch = FetchType.LAZY)
     private Vehicle vehicle;
-    @ManyToOne(fetch = FetchType.LAZY)
-    private Trailer trailer;
 
     private Integer passengerCapacity;
     private Double cargoVolumeCapacity;

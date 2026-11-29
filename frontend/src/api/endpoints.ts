@@ -2,7 +2,6 @@ import { apiFetch } from "./client";
 import type {
   AssignmentDto,
   AuthResponse,
-  DriverDto,
   NewUserPayload,
   NewVehiclePayload,
   RegisterPayload,
@@ -55,8 +54,6 @@ export const userApi = {
   list: (filters: UserFilters = {}) =>
     apiFetch<UserDto[]>(`/users${buildQuery({ ...filters })}`),
   drivers: () => apiFetch<UserDto[]>("/users/drivers"),
-  clients: () => apiFetch<UserDto[]>("/users/clients"),
-  getById: (id: number) => apiFetch<UserDto>(`/users/${id}`),
   create: (data: NewUserPayload) =>
     apiFetch<UserDto>("/users", {
       method: "POST",
@@ -84,6 +81,10 @@ export const userApi = {
 };
 
 export const vehicleApi = {
+  updateStatus: (id: number, active: boolean) =>
+    apiFetch<VehicleDto>(`/vehicles/${id}/status?active=${active}`, {
+      method: "PUT",
+    }),
   operationalStatus: (id:number,status:VehicleDto['status']) => apiFetch<VehicleDto>(`/vehicles/${id}/operational-status?status=${status}`,{method:"PUT"}),
   list: (filters: VehicleFilters = {}) =>
     apiFetch<VehicleDto[]>(`/vehicles${buildQuery({ ...filters })}`),
@@ -98,10 +99,6 @@ export const vehicleApi = {
       method: "PUT",
       body: JSON.stringify(data),
     }),
-  updateStatus: (id: number, active: boolean) =>
-    apiFetch<VehicleDto>(`/vehicles/${id}/status?active=${active}`, {
-      method: "PUT",
-    }),
   remove: (id: number) =>
     apiFetch<void>(`/vehicles/${id}`, {
       method: "DELETE",
@@ -111,10 +108,6 @@ export const vehicleApi = {
 export const assignmentApi = {
   listActive: () => apiFetch<AssignmentDto[]>("/assignments"),
   listHistory: () => apiFetch<AssignmentDto[]>("/assignments/history"),
-  historyForVehicle: (vehicleId: number) =>
-    apiFetch<AssignmentDto[]>(`/assignments/history/vehicle/${vehicleId}`),
-  historyForDriver: (driverId: number) =>
-    apiFetch<AssignmentDto[]>(`/assignments/history/driver/${driverId}`),
   assign: (vehicleId: number, driverId: number) =>
     apiFetch<VehicleDto>("/assignments", {
       method: "POST",
@@ -124,10 +117,6 @@ export const assignmentApi = {
     apiFetch<VehicleDto>(`/assignments/vehicle/${vehicleId}`, {
       method: "DELETE",
     }),
-};
-
-export const driverApi = {
-  me: () => apiFetch<DriverDto>("/drivers/me"),
 };
 
 export const tripApi = {
@@ -160,7 +149,6 @@ export const bookingApi = {
     }),
   list: () => apiFetch<BookingDto[]>("/bookings"),
   mine: () => apiFetch<BookingDto[]>("/bookings/mine"),
-  get: (id: string) => apiFetch<BookingDto>(`/bookings/${id}`),
   forTrip: (id: string) => apiFetch<BookingDto[]>(`/trips/${id}/bookings`),
   cancel: (id: string) =>
     apiFetch<BookingDto>(`/bookings/${id}/cancel`, { method: "POST" }),

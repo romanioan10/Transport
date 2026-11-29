@@ -33,7 +33,7 @@ class BookingServiceTest {
         users = mock(UserService.class);
         tripService = mock(TripService.class);
         Clock clock = Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC);
-        service = new BookingService(bookings, trips, users, tripService, clock, mock(NotificationService.class));
+        service = new BookingService(bookings, trips, users, tripService, clock);
         client = User.builder().id(1L).role(UserRole.CLIENT).status(UserStatus.ACTIVE).build();
         when(users.getCurrentUserEntity(auth)).thenReturn(client);
         trip = new Trip();

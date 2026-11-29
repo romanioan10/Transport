@@ -128,8 +128,6 @@ export default function TripDetailsPage() {
           </>
         }
       />
-      {role==='CLIENT' && trip.status==='PLANNED' && <Link className="btn secondary" to={`/packages?trip=${trip.id}`}>Send a package on this trip</Link>}
-      {management && details && <section className="panel"><div className="section-heading"><h2>Cargo capacity</h2><Link className="btn secondary small" to={`/packages?trip=${trip.id}`}>Package manifest</Link></div><div className="cargo-summary"><span><strong>{(details.remainingCargoVolumeCm3/1000000).toLocaleString()} m³</strong> remaining volume</span><span><strong>{details.remainingCargoWeightKg.toLocaleString()} kg</strong> remaining usable weight</span></div></section>}
       <div className="trip-detail-banner">
         <span>
           <Icon name="calendar" />

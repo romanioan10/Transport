@@ -15,7 +15,6 @@ import org.transport.model.User;
 import org.transport.model.UserRole;
 import org.transport.model.UserStatus;
 import org.transport.repository.UserRepository;
-import org.transport.repository.UserVehicleRepository;
 
 import java.util.List;
 
@@ -25,9 +24,7 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final UserVehicleRepository userVehicleRepository;
     private final PasswordEncoder passwordEncoder;
-    private final AccountProfileService profiles;
 
     public User getCurrentUserEntity(Authentication auth) {
         return userRepository.findByEmail(auth.getName())
@@ -92,7 +89,6 @@ public class UserService {
         }
 
         user.setRole(role);
-        profiles.ensure(user);
         return UserDto.from(userRepository.save(user));
     }
 
@@ -137,7 +133,6 @@ public class UserService {
                 .build();
 
         User saved = userRepository.save(user);
-        profiles.ensure(saved);
         return UserDto.from(saved);
     }
 
