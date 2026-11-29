@@ -46,3 +46,7 @@ logs/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local verification output and dependency cache
+/.verification/
+/.maven-cache/

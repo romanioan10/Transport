@@ -13,6 +13,10 @@ import java.util.Optional;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from User e where e.id = :id")
+    java.util.Optional<User> findForUpdateById(@Param("id") Long id);
+
     Optional<User> findByEmail(String email);
     List<User> findByRole(UserRole role);
     long countByRole(UserRole role);

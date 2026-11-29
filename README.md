@@ -1,31 +1,6 @@
 # Transport Management Platform
 
-Java 21 / Spring Boot REST backend, PostgreSQL, and a React / TypeScript frontend for transport administration. The current implementation covers accounts, vehicles, and basic driver assignments. Trips, bookings, packages, and distributed services are planned in [PRD.md](Backend/.agents/PRD.md) and [IMPLEMENTATION_PROGRESS.md](Backend/.agents/IMPLEMENTATION_PROGRESS.md).
-
-**Resuming development? Read [BUILD_HANDOFF.md](Backend/.agents/BUILD_HANDOFF.md) first.** It records completed changes, verification results, known limitations, and the next task.
-
-## Learning checkpoint
-
-Foundation configuration is ready. We are stopping here so the remaining implementation can be built together in small steps. The project still has one backend and one frontend. Docker image builds and real database/browser workflows remain unverified while the Docker engine is stopped; the Java tests, frontend build, and Compose configuration checks have passed.
-
-Start by understanding one existing request:
-
-```text
-React page -> api/endpoints.ts -> api/client.ts
-  -> JWT/security filters -> REST controller -> service -> repository -> PostgreSQL
-```
-
-| Read | What to learn |
-|---|---|
-| `Backend/pom.xml` | Backend dependencies, Java version, and build plugins. |
-| `Backend/src/main/resources/application.properties` | Database, JWT, CORS, and runtime settings. |
-| `Backend/src/main/java/org/transport/config/SecurityConfig.java` | Public/protected routes and JWT filter placement. |
-| `Backend/src/main/java/org/transport/controller/AuthController.java` and `service/AuthService.java` | How an HTTP login/register request reaches business logic. |
-| `Backend/src/main/java/org/transport/repository/UserRepository.java` | How the backend accesses persisted users. |
-| `Backend/src/test/java/org/transport/security/RestSecurityIntegrationTest.java` | How requests, tokens, roles, and responses are verified. |
-| `Backend/docker-compose.yml` and both Dockerfiles | How the database, API, and browser app are configured to run together. |
-
-When we continue, run the app, trace login and profile requests, then choose a small next change. Flyway adoption and the Identity/Operations/Notifications split remain future guided steps. The roadmap does not mean those services have already been created.
+TransportApp is a Java 21 Spring Boot and PostgreSQL application with a React frontend. Administrators schedule trips, clients reserve seats, and drivers view assigned journeys. The booking service enforces capacity, ownership, cancellation and payment rules. [Trips and bookings](docs/trips-and-bookings.md)
 
 ## Run with Docker Compose
 
@@ -102,7 +77,7 @@ npm run dev
 
 For Maven development, `.env` is not automatically loaded by Spring Boot. Set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and any bootstrap variables in that terminal if you change them from the defaults. For example, set `DB_URL` to `jdbc:postgresql://localhost:<your-port>/logistics` if the database host port changes.
 
-Copy `frontend/.env.example` to `frontend/.env.local` when using a different API URL. `VITE_API_URL` is a build/dev-server setting: rebuild/restart after changing it. Docker builds set it to `/api` so browser requests use the same origin.
+Open the local Vite URL printed by `npm run dev` (normally `http://127.0.0.1:5173`). Vite forwards `/api` to the local Spring Boot server on port 8080. If Spring selects 8081 or higher, set `DEV_API_TARGET` in `frontend/.env.local` to the address in the Tomcat startup log (for example, `DEV_API_TARGET=http://127.0.0.1:8081`) and restart Vite. The Compose frontend on port 5173 forwards requests to the Compose backend service.
 
 ## Configuration
 
@@ -117,27 +92,15 @@ Copy `frontend/.env.example` to `frontend/.env.local` when using a different API
 | `BOOTSTRAP_ADMIN_ENABLED`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Opt-in initial administrator provisioning. |
 | `DDL_AUTO` | `update` temporarily; Flyway final schema is still pending. |
 | `SHOW_SQL`, `SECURITY_LOG_LEVEL` | `false`, `INFO`. |
-| `VITE_API_URL` | Frontend setting; defaults to `http://localhost:8080/api`, Docker uses `/api`. |
+| `VITE_API_URL` | Browser API base URL. Defaults to `/api` through the frontend proxy. |
 
-## Verify the increment
+## Verify the booking app
+
+From the repository root, use the existing verification script with a reachable PostgreSQL test database. It runs the backend tests in isolated schemas, builds and lints the frontend, and checks role-specific rendering. [Testing guide](docs/testing.md)
 
 ```powershell
-Set-Location Backend
-mvn clean test
-
-# From the repository root against a running API:
-./scripts/Test-LocalApi.ps1
-# Use -BaseUrl http://localhost:5173/api to also exercise the Nginx proxy.
-
-# From frontend:
-npm run build
+./scripts/Verify-Application.ps1 -WithDatabase
 ```
-
-The Maven tests exercise real MVC, services, JWTs, security filters, Bean Validation, and method authorization with mocked persistence. They also cover JWT configuration and administrator bootstrap. They do not certify JPA mappings or real PostgreSQL transactions. The API smoke script checks health, registration/login/profile, invalid tokens, and client access restrictions; it creates one client account per run and prints no credentials.
-
-Authenticated requests reload account state and roles: disabling a user blocks their existing token on the next request; a role change takes effect on the next request. Re-enabling an account allows a still-valid token again. Missing/invalid credentials return JSON `401`; insufficient roles return JSON `403`. Only health is public under Actuator; other exposed management endpoints require an administrator. Login failures use one generic response.
-
-Full Docker build/startup, PostgreSQL workflows, and the smoke script require a running Docker engine. See [BUILD_HANDOFF.md](Backend/.agents/BUILD_HANDOFF.md) for what was actually verified in the latest implementation session.
 
 ## Planning documents
 
@@ -145,9 +108,9 @@ Repository hygiene: commit source, tests, resources, documentation, dependency l
 
 Previously tracked generated/IDE files have been removed from the Git index while remaining on disk (except the intentionally deleted Gradle wrapper and its IDE configuration). Their staged deletions are a one-time repository cleanup. Ignoring files does not remove them from earlier commits or stop tracking them retroactively. A new branch inherits the repository's tracked files; it does not generate these artifacts itself. Git commits staged differences, so unchanged tracked source files do not need ignore rules.
 
-- [PRD.md](Backend/.agents/PRD.md): product behavior, roles, entities, and business rules.
-- [IMPLEMENTATION_PROGRESS.md](Backend/.agents/IMPLEMENTATION_PROGRESS.md): ordered milestones and completion checkboxes.
-- [REQUIREMENTS_GAP_ANALYSIS.md](Backend/.agents/REQUIREMENTS_GAP_ANALYSIS.md): coursework coverage and remaining gaps.
-- [BUILD_HANDOFF.md](Backend/.agents/BUILD_HANDOFF.md): resumable implementation record.
+- [PRD.md](.agents/PRD.md): product behavior, roles, entities, and business rules.
+- [IMPLEMENTATION_PROGRESS.md](.agents/IMPLEMENTATION_PROGRESS.md): ordered milestones and completion checkboxes.
+- [REQUIREMENTS_GAP_ANALYSIS.md](.agents/REQUIREMENTS_GAP_ANALYSIS.md): coursework coverage and remaining gaps.
+- [BUILD_HANDOFF.md](.agents/BUILD_HANDOFF.md): resumable implementation record.
 
 Implementation references: [Spring Boot 4 migration guide](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide), [Docker Compose readiness dependencies](https://docs.docker.com/compose/how-tos/startup-order/).

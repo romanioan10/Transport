@@ -1,41 +1,18 @@
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Navigate } from "react-router-dom";
-import { userApi } from "../api/endpoints";
+import { Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "../context/auth";
 import type { UserRole } from "../types";
+import { ErrorState, Loading } from "./ui";
 
-interface Props {
-    children: ReactNode;
-    allowedRoles?: UserRole[];
-}
-
-type Status = "loading" | "ok" | "denied" | "loggedOut";
-
-export default function ProtectedRoute({ children, allowedRoles }: Props) {
-    const token = localStorage.getItem("token");
-    const [status, setStatus] = useState<Status>(token ? "loading" : "loggedOut");
-
-    useEffect(() => {
-        if (!token) return;
-        userApi
-            .me()
-            .then((user) => {
-                localStorage.setItem("role", user.role);
-                if (allowedRoles && !allowedRoles.includes(user.role)) {
-                    setStatus("denied");
-                } else {
-                    setStatus("ok");
-                }
-            })
-            .catch(() => {
-                localStorage.removeItem("token");
-                localStorage.removeItem("role");
-                setStatus("loggedOut");
-            });
-    }, [token, allowedRoles]);
-
-    if (status === "loggedOut") return <Navigate to="/login" replace />;
-    if (status === "loading") return <div className="page-loading">Loading…</div>;
-    if (status === "denied") return <Navigate to="/dashboard" replace />;
-    return <>{children}</>;
+export default function ProtectedRoute({ children, allowedRoles }: {
+  children: ReactNode;
+  allowedRoles?: UserRole[];
+}) {
+  const { user, status, error, refresh } = useAuth();
+  const location = useLocation();
+  if (status === "loading") return <Loading />;
+  if (status === "error") return <ErrorState message={error} retry={refresh} />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (allowedRoles && !allowedRoles.includes(user.role)) return <Navigate to="/dashboard" replace />;
+  return <>{children}</>;
 }
