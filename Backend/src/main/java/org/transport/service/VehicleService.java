@@ -10,6 +10,7 @@ import org.transport.exception.BadRequestException;
 import org.transport.exception.ConflictException;
 import org.transport.exception.NotFoundException;
 import org.transport.model.Vehicle;
+import org.transport.repository.UserVehicleRepository;
 import org.transport.repository.VehicleRepository;
 
 import java.util.List;
@@ -20,6 +21,7 @@ public class VehicleService {
 
     private final VehicleRepository vehicleRepository;
     private final AssignmentService assignmentService;
+    private final UserVehicleRepository userVehicleRepository;
 
     public VehicleDto addVehicle(CreateVehicleRequest request) {
         if (vehicleRepository.existsByLicensePlate(request.licensePlate())) {
@@ -31,6 +33,7 @@ public class VehicleService {
                 .model(request.model())
                 .capacityVolume(request.capacityVolume())
                 .capacityWeight(request.capacityWeight())
+                .passengerCapacity(request.passengerCapacity())
                 .active(true)
                 .build();
 
@@ -70,7 +73,10 @@ public class VehicleService {
         vehicle.setModel(request.model());
         vehicle.setCapacityVolume(request.capacityVolume());
         vehicle.setCapacityWeight(request.capacityWeight());
-        vehicle.setActive(request.active());
+        if (vehicle.isActive() != request.active()) vehicle.setActive(request.active());
+        if (request.passengerCapacity() != null) {
+            vehicle.setPassengerCapacity(request.passengerCapacity());
+        }
 
         Vehicle saved = vehicleRepository.save(vehicle);
         return VehicleDto.from(saved,
@@ -93,7 +99,17 @@ public class VehicleService {
             throw new BadRequestException(
                     "Cannot delete a vehicle with an active driver assignment. Unassign first.");
         }
+        if (!userVehicleRepository.findByVehicleOrderByAssignedAtDesc(vehicle).isEmpty()) {
+            throw new ConflictException("Vehicle has assignment history; deactivate it instead");
+        }
         vehicleRepository.delete(vehicle);
+    }
+
+    @Transactional
+    public VehicleDto updateOperationalStatus(Long id, org.transport.model.ResourceStatus status) {
+        Vehicle vehicle = findEntity(id);
+        vehicle.setStatus(status);
+        return toDto(vehicleRepository.save(vehicle));
     }
 
     private Vehicle findEntity(Long id) {

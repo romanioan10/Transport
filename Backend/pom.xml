@@ -18,6 +18,7 @@
     <properties>
         <java.version>21</java.version>
         <jjwt.version>0.11.5</jjwt.version>
+        <transport.build-directory>${project.basedir}/target</transport.build-directory>
     </properties>
 
     <dependencies>
@@ -86,6 +87,7 @@
     </dependencies>
 
     <build>
+        <directory>${transport.build-directory}</directory>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

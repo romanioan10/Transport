@@ -27,6 +27,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserVehicleRepository userVehicleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AccountProfileService profiles;
 
     public User getCurrentUserEntity(Authentication auth) {
         return userRepository.findByEmail(auth.getName())
@@ -63,6 +64,7 @@ public class UserService {
     @Transactional
     public UserDto updateProfile(Long id, UpdateUserProfileRequest request) {
         User user = findEntity(id);
+        if (user.getRole() == UserRole.CLIENT) throw new BadRequestException("Clients manage their own personal details");
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
         user.setPhoneNumber(request.phoneNumber());
@@ -72,7 +74,10 @@ public class UserService {
     @Transactional
     public UserDto updateOwnProfile(Authentication auth, UpdateUserProfileRequest request) {
         User me = getCurrentUserEntity(auth);
-        return updateProfile(me.getId(), request);
+        me.setFirstName(request.firstName());
+        me.setLastName(request.lastName());
+        me.setPhoneNumber(request.phoneNumber());
+        return UserDto.from(userRepository.save(me));
     }
 
     @Transactional
@@ -87,6 +92,7 @@ public class UserService {
         }
 
         user.setRole(role);
+        profiles.ensure(user);
         return UserDto.from(userRepository.save(user));
     }
 
@@ -130,7 +136,9 @@ public class UserService {
                 .status(status)
                 .build();
 
-        return UserDto.from(userRepository.save(user));
+        User saved = userRepository.save(user);
+        profiles.ensure(saved);
+        return UserDto.from(saved);
     }
 
     @Transactional
@@ -149,10 +157,6 @@ public class UserService {
             }
         }
 
-        userVehicleRepository.deleteAll(
-                userVehicleRepository.findByUserOrderByAssignedAtDesc(user)
-        );
-
-        userRepository.delete(user);
+        updateStatus(id, UserStatus.DISABLED);
     }
 }

@@ -20,6 +20,7 @@ public class VehicleController {
     private final VehicleService vehicleService;
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<VehicleDto>> list(
             @RequestParam(required = false) Boolean active,
             @RequestParam(required = false) String plate,
@@ -29,6 +30,7 @@ public class VehicleController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<VehicleDto> getById(@PathVariable Long id) {
         return ResponseEntity.ok(vehicleService.getById(id));
     }
@@ -55,6 +57,12 @@ public class VehicleController {
             @RequestParam boolean active
     ) {
         return ResponseEntity.ok(vehicleService.updateVehicleStatus(vehicleId, active));
+    }
+
+    @PutMapping("/{id}/operational-status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public VehicleDto operationalStatus(@PathVariable Long id, @RequestParam org.transport.model.ResourceStatus status) {
+        return vehicleService.updateOperationalStatus(id, status);
     }
 
     @DeleteMapping("/{id}")

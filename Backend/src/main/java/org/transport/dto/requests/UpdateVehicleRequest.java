@@ -9,6 +9,7 @@ public record UpdateVehicleRequest(
         @NotBlank String model,
         @NotNull @PositiveOrZero Double capacityVolume,
         @NotNull @PositiveOrZero Double capacityWeight,
-        @NotNull Boolean active
+        @NotNull Boolean active,
+        @PositiveOrZero Integer passengerCapacity
 ) {
 }
