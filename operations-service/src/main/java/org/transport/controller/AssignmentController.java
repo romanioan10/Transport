@@ -16,7 +16,6 @@ import java.util.List;
 @RequestMapping("/assignments")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
-@Deprecated
 public class AssignmentController {
 
     private final AssignmentService assignmentService;

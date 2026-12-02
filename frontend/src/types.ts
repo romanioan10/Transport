@@ -24,11 +24,6 @@ export interface VehicleDto {
   passengerCapacity: number;
 }
 
-export interface DriverDto {
-  userDto: UserDto;
-  vehicle: VehicleDto | null;
-}
-
 export interface AuthResponse {
   token: string;
 }
@@ -131,16 +126,12 @@ export interface TripDto {
   updatedAt: string;
 }
 export interface TripDetailsDto {
-  trailerId: string | null;
-  remainingCargoVolumeCm3: number;
-  remainingCargoWeightKg: number;
   trip: TripDto;
   driverId: number | null;
   vehicleId: number | null;
   driver: UserDto | null;
 }
 export interface TripPayload {
-  trailerId?: string | null;
   departureDateTime: string | null;
   estimatedArrivalDateTime: string | null;
   driverId: number | null;

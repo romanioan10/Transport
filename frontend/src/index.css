@@ -16,18 +16,6 @@
   font-family: system-ui, -apple-system, Segoe UI, sans-serif;
 }
 
-.cargo-summary {
-  color: var(--muted);
-  flex-wrap: wrap;
-  gap: 16px 32px;
-  padding: 18px 0;
-  display: flex;
-}
-
-.cargo-summary strong {
-  color: var(--ink);
-}
-
 .row-actions {
   flex-wrap: wrap;
   align-items: center;
@@ -36,50 +24,9 @@
   display: flex;
 }
 
-.notice-list {
-  gap: 10px;
-  display: grid;
-}
-
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
-}
-
-.notice {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  padding: 20px;
-  display: flex;
-}
-
-.notice h2 {
-  text-transform: capitalize;
-  margin-bottom: 5px;
-  font-size: 15px;
-}
-
-.notice small {
-  color: var(--muted);
-}
-
-.notice.unread {
-  border-left: 3px solid var(--primary);
-  background: #f0f7ff;
-}
-
-.package-card details {
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 14px;
-  padding: 14px 0;
-}
-
-.package-card details p {
-  margin-top: 8px;
 }
 
 details.panel > summary {
@@ -107,11 +54,6 @@ legend {
 }
 
 @media (width <= 600px) {
-  .notice {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
   .cargo-summary {
     flex-direction: column;
     gap: 12px;
