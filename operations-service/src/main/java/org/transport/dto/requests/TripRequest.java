@@ -13,7 +13,12 @@ public record TripRequest(
         OffsetDateTime estimatedArrivalDateTime,
         @Positive Long driverId,
         @Positive Long vehicleId,
+        java.util.UUID trailerId,
         @Size(max = 50) List<@NotNull @Valid StopRequest> stops) {
+
+    public TripRequest(OffsetDateTime departure, OffsetDateTime arrival, Long driver, Long vehicle, List<StopRequest> stops) {
+        this(departure, arrival, driver, vehicle, null, stops);
+    }
 
     public record StopRequest(@NotNull @PositiveOrZero Integer stopOrder,
                               @NotNull StopType type,

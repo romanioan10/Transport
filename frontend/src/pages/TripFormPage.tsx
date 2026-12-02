@@ -13,6 +13,8 @@ import {
   StatusBadge,
 } from "../components/ui";
 import Icon from "../components/Icon";
+import { trailerApi, packageApi } from "../api/operations";
+import type { Trailer, Package } from "../api/operations";
 import type {
   BookingDto,
   LocationDto,
@@ -23,6 +25,8 @@ import type {
 } from "../types";
 
 interface FormData {
+  trailers: Trailer[];
+  packages: Package[];
   details: TripDetailsDto | null;
   bookings: BookingDto[];
   drivers: UserDto[];
@@ -40,13 +44,15 @@ const blankStop = (country = ""): StopDraft => ({
 export default function TripFormPage() {
   const { id } = useParams();
   const loader = useCallback(async (): Promise<FormData> => {
-    const [drivers, vehicles, details, bookings] = await Promise.all([
+    const [drivers, vehicles, details, bookings, trailers, packages] = await Promise.all([
       userApi.drivers(),
       vehicleApi.list(),
       id ? tripApi.get(id) : Promise.resolve(null),
       id ? bookingApi.forTrip(id) : Promise.resolve([]),
+      trailerApi.list(),
+      id ? packageApi.forTrip(id) : Promise.resolve([]),
     ]);
-    return { drivers, vehicles, details, bookings };
+    return { drivers, vehicles, details, bookings, trailers, packages };
   }, [id]);
   const resource = useResource(loader);
   return resource.loading ? (
@@ -59,6 +65,7 @@ export default function TripFormPage() {
 }
 
 function TripEditor({ data }: { data: FormData }) {
+  const [trailer,setTrailer] = useState(data.details?.trailerId || "");
   const original = data.details?.trip;
   const [departure, setDeparture] = useState(
     localInput(original?.departureDateTime || null),
@@ -84,8 +91,8 @@ function TripEditor({ data }: { data: FormData }) {
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const toast = useToast();
-  const routeLocked = data.bookings.length > 0;
-  const vehicleLocked = data.bookings.some(
+  const routeLocked = data.bookings.length > 0 || data.packages.length > 0;
+  const vehicleLocked = data.packages.some(p=>p.status==='APPROVED') || data.bookings.some(
     (booking) => booking.status === "CONFIRMED",
   );
   const editable =
@@ -130,6 +137,7 @@ function TripEditor({ data }: { data: FormData }) {
             ? new Date(current).toISOString()
             : null;
       const payload: TripPayload = {
+        trailerId: trailer || null,
         departureDateTime: keepTime(departure, original?.departureDateTime),
         estimatedArrivalDateTime: keepTime(
           arrival,
@@ -214,7 +222,7 @@ function TripEditor({ data }: { data: FormData }) {
             {routeLocked && (
               <div className="info-note">
                 <Icon name="info" size={18} />
-                This trip has booking history. Its route and schedule are
+                This trip has booking or package history. Its route and schedule are
                 preserved.
               </div>
             )}
@@ -416,7 +424,7 @@ function TripEditor({ data }: { data: FormData }) {
             <div className="form-section-heading">
               <span className="step-number lavender">03</span>
               <div>
-                <h2>Driver and vehicle</h2>
+                <h2>Driver, vehicle and trailer</h2>
                 <p>Assign resources now or complete them later.</p>
               </div>
             </div>
@@ -466,10 +474,16 @@ function TripEditor({ data }: { data: FormData }) {
             </div>
             {vehicleLocked && (
               <p className="field-hint">
-                Confirmed bookings keep resources and saved capacity in
+                Confirmed bookings or approved packages keep resources and saved capacity in
                 place.
               </p>
             )}
+            <label className="form">Optional trailer
+              <select value={trailer} disabled={pending || vehicleLocked} onChange={e=>setTrailer(e.target.value)}>
+                <option value="">No trailer</option>
+                {data.trailers.filter(t=>t.status==='ACTIVE'||t.id===trailer).map(t=><option key={t.id} value={t.id}>{t.registrationNumber} · {t.volumeCapacityCm3/1000000} m³ · {t.weightCapacityKg} kg</option>)}
+              </select>
+            </label>
             {selectedVehicle && (
               <div className="resource-preview">
                 <span className="round-icon">

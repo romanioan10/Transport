@@ -16,6 +16,12 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     List<Trip> findByDriverIdOrderByDepartureDateTimeAsc(Long driverId);
     List<Trip> findByStatusAndDepartureDateTimeAfterOrderByDepartureDateTimeAsc(TripStatus status, OffsetDateTime now);
 
+    boolean existsByTrailerId(UUID id);
+    boolean existsByVehicleId(Long id);
+    boolean existsByDriverId(Long id);
+
+    @Query("select count(t) from Trip t where t.id <> :id and t.trailer.id = :trailer and t.status in :statuses and t.departureDateTime < :arrival and t.estimatedArrivalDateTime > :departure")
+    long countTrailerOverlaps(UUID id, UUID trailer, OffsetDateTime departure, OffsetDateTime arrival, Collection<TripStatus> statuses);
 
     @Query("""
             select count(t) from Trip t

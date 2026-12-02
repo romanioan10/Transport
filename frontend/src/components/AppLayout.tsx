@@ -79,13 +79,17 @@ export default function AppLayout() {
     { to: "/trips", label: user?.role === "DRIVER" ? "My trips" : "Trips", icon: "route" },
     ...(user && user.role !== "DRIVER" ? [
       { to: "/bookings", label: user.role === "ADMIN" ? "Bookings" : "My bookings", icon: "ticket" as const },
+      { to: "/packages", label: "Packages", icon: "package" as const },
     ] : []),
   ];
   const resources: NavigationLink[] = user?.role === "ADMIN" ? [
     { to: "/fleet", label: "Vehicles", icon: "truck" },
+    { to: "/trailers", label: "Trailers", icon: "trailer" },
+    { to: "/driver-operations", label: "Drivers", icon: "steering" },
     { to: "/people", label: "Users", icon: "users" },
   ] : [];
   const account: NavigationLink[] = user ? [
+    { to: "/notifications", label: "Inbox", icon: "bell" },
     { to: "/profile", label: "My profile", icon: "user" },
   ] : [];
   const currentPage = [...workspace, ...resources, ...account].find(
@@ -121,6 +125,7 @@ export default function AppLayout() {
                 {new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" }).format(now)}
               </span>
               {user ? <>
+                <Link to="/notifications" className="icon-button header-inbox" aria-label="Open inbox"><Icon name="bell" /></Link>
                 <Link to="/profile" className="profile-link" aria-label={`Profile for ${fullName(user)}`}>
                   <span className="account-avatar">{initials(user)}</span>
                   <span className="account-identity"><strong>{fullName(user) || "My profile"}</strong><small>{roleLabel}</small></span>

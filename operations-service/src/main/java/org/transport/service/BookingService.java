@@ -23,6 +23,7 @@ public class BookingService {
     private final UserService userService;
     private final TripService tripService;
     private final Clock clock;
+    private final NotificationService notifications;
 
     @Transactional
     public BookingDto create(CreateBookingRequest request, Authentication auth) {
@@ -52,6 +53,8 @@ public class BookingService {
         booking.setSeatCount(request.seatCount());
         booking.setNotes(request.notes());
         bookings.saveAndFlush(booking);
+        notifications.send(client,"BOOKING_CONFIRMED","Your passenger booking is confirmed",trip.getId());
+        notifications.send(trip.getDriver(),"BOOKING_CONFIRMED","A passenger booking was confirmed",trip.getId());
         return dto(booking);
     }
 
@@ -94,6 +97,8 @@ public class BookingService {
             throw new BadRequestException("Clients may cancel only before departure");
         }
         booking.setStatus(BookingStatus.CANCELLED);
+        notifications.send(booking.getClient(),"BOOKING_CANCELLED","Your passenger booking is cancelled",trip.getId());
+        notifications.send(trip.getDriver(),"BOOKING_CANCELLED","A passenger booking was cancelled",trip.getId());
         bookings.flush();
         return dto(booking);
     }

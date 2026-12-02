@@ -20,6 +20,7 @@ class TripServiceTest {
     private UserRepository users;
     private VehicleRepository vehicles;
     private UserService accounts;
+    private NotificationService notifications;
     private TripService service;
     private Trip trip;
     private User driver;
@@ -31,8 +32,10 @@ class TripServiceTest {
         users = mock(UserRepository.class);
         vehicles = mock(VehicleRepository.class);
         accounts = mock(UserService.class);
+        notifications = mock(NotificationService.class);
         service = new TripService(trips, mock(BookingRepository.class), users, vehicles, accounts,
-                Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC), mock(TrailerRepository.class),
+                mock(PackageRequestRepository.class), notifications, mock(DriverProfileRepository.class));
         driver = User.builder().id(2L).role(UserRole.DRIVER).status(UserStatus.ACTIVE).build();
         vehicle = Vehicle.builder().id(3L).active(true).passengerCapacity(8).capacityVolume(1000d).capacityWeight(10d).build();
         trip = new Trip();
@@ -62,6 +65,7 @@ class TripServiceTest {
         trip.setDepartureDateTime(OffsetDateTime.parse("2029-12-31T08:00:00Z"));
         assertThatThrownBy(() -> publish()).isInstanceOf(BadRequestException.class);
         assertThat(trip.getStatus()).isEqualTo(TripStatus.DRAFT);
+        verifyNoInteractions(notifications);
     }
 
     @Test
@@ -72,13 +76,15 @@ class TripServiceTest {
         driver.setStatus(UserStatus.DISABLED);
         assertThatThrownBy(() -> publish()).isInstanceOf(BadRequestException.class).hasMessageContaining("driver");
         assertThat(trip.getStatus()).isEqualTo(TripStatus.DRAFT);
+        verifyNoInteractions(notifications);
     }
 
     @Test
-    void overlappingDriverOrVehiclePreventsPublication() {
+    void overlappingDriverOrVehiclePreventsPublicationWithoutNotifications() {
         when(trips.countOverlaps(any(), any(), any(), any(), any(), any())).thenReturn(1L);
         assertThatThrownBy(() -> publish()).isInstanceOf(ConflictException.class);
         assertThat(trip.getStatus()).isEqualTo(TripStatus.DRAFT);
+        verifyNoInteractions(notifications);
     }
 
     @Test
@@ -88,6 +94,7 @@ class TripServiceTest {
         trip.setStatus(TripStatus.PLANNED);
         assertThatThrownBy(() -> service.changeStatus(trip.getId(), TripStatus.CANCELLED, auth)).isInstanceOf(AccessDeniedException.class);
         assertThat(trip.getStatus()).isEqualTo(TripStatus.PLANNED);
+        verifyNoInteractions(notifications);
     }
 
     private void publish() { service.changeStatus(trip.getId(), TripStatus.PLANNED, auth); }

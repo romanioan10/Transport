@@ -36,6 +36,10 @@ const paths = {
   info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 11v5 M12 7h.01",
   spark: "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
   seat: "M7 3v9h11v6H6V8 M9 18v3m7-3v3 M3 13v5h3",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4",
+  package: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5",
+  trailer: "M2 5h16v12H2z M18 13h3v4h2 M6 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4 M14 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
+  steering: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M3.5 9h17 M12 9v12 M3.5 9l7 5h3l7-5",
 } as const;
 export type IconName = keyof typeof paths;
 export default function Icon({

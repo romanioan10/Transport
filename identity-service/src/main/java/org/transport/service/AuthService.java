@@ -21,6 +21,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AccountProfileService profiles;
 
     public AuthResponse login(LoginRequest request) {
 
@@ -35,6 +36,7 @@ public class AuthService {
             throw new BadCredentialsException("Invalid credentials");
         }
 
+        profiles.ensure(user);
         String token = jwtService.generateToken(user.getEmail());
 
         return new AuthResponse(token);
@@ -58,6 +60,7 @@ public class AuthService {
                 .build();
 
         userRepository.save(user);
+        profiles.ensure(user);
 
         String token = jwtService.generateToken(user.getEmail());
 

@@ -15,6 +15,10 @@ import FleetPage from "./pages/FleetPage";
 import PeoplePage from "./pages/PeoplePage";
 import AssignmentsPage from "./pages/AssignmentsPage";
 import ProfilePage from "./pages/ProfilePage";
+import TrailersPage from "./pages/TrailersPage";
+import PackagesPage from "./pages/PackagesPage";
+import NotificationsPage from "./pages/NotificationsPage";
+import DriverOperationsPage from "./pages/DriverOperationsPage";
 
 export default function App() {
   return (
@@ -44,6 +48,10 @@ export default function App() {
               element={<Navigate to="/dashboard" replace />}
             />
             <Route path="/trips" element={<TripsPage />} />
+            <Route path="/trailers" element={<ProtectedRoute allowedRoles={["ADMIN"]}><TrailersPage /></ProtectedRoute>} />
+            <Route path="/packages" element={<ProtectedRoute><PackagesPage /></ProtectedRoute>} />
+            <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
+            <Route path="/driver-operations" element={<ProtectedRoute allowedRoles={["ADMIN"]}><DriverOperationsPage /></ProtectedRoute>} />
             <Route
               path="/trips/new"
               element={

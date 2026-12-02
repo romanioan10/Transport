@@ -47,6 +47,12 @@ public class VehicleService {
                 assignmentService.getActiveDriverForVehicle(vehicle).orElse(null));
     }
 
+    public List<VehicleDto> getAllVehicles() {
+        return vehicleRepository.findAll().stream()
+                .map(this::toDto)
+                .toList();
+    }
+
     public List<VehicleDto> search(Boolean active, String plate, String model) {
         String p = (plate == null || plate.isBlank()) ? null : plate.trim();
         String m = (model == null || model.isBlank()) ? null : model.trim();

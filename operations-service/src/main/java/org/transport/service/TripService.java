@@ -24,6 +24,10 @@ public class TripService {
     private final VehicleRepository vehicles;
     private final UserService userService;
     private final Clock clock;
+    private final TrailerRepository trailers;
+    private final PackageRequestRepository packages;
+    private final NotificationService notifications;
+    private final DriverProfileRepository driverProfiles;
 
     public List<TripDetailsDto> list() {
         return trips.findAllByOrderByDepartureDateTimeAsc().stream().map(this::details).toList();
@@ -92,9 +96,15 @@ public class TripService {
         if (target == TripStatus.IN_PROGRESS) lockAndValidateResources(trip);
         if (target == TripStatus.CANCELLED) {
             bookings.findByTripIdAndStatus(id, BookingStatus.CONFIRMED)
-                    .forEach(booking -> booking.setStatus(BookingStatus.CANCELLED));
+                    .forEach(booking -> { booking.setStatus(BookingStatus.CANCELLED); notifications.send(booking.getClient(),"TRIP_CANCELLED","Your trip and booking have been cancelled",id); });
+            packages.findByTripIdOrderByCreatedAtDesc(id).stream().filter(p -> p.getStatus()==PackageStatus.PENDING || p.getStatus()==PackageStatus.APPROVED).forEach(p -> { p.setStatus(PackageStatus.CANCELLED); notifications.send(p.getClient(),"TRIP_CANCELLED","Your trip and package request have been cancelled",id); });
         }
         trip.setStatus(target);
+        notifications.send(trip.getDriver(),"TRIP_"+target,"Trip status changed to "+target,id);
+        if(target!=TripStatus.CANCELLED) {
+            bookings.findByTripIdAndStatus(id,BookingStatus.CONFIRMED).stream().map(Booking::getClient).distinct().forEach(u -> notifications.send(u,"TRIP_"+target,"Trip status changed to "+target,id));
+            packages.findByTripIdAndStatus(id,PackageStatus.APPROVED).stream().map(PackageRequest::getClient).distinct().forEach(u -> notifications.send(u,"TRIP_"+target,"Trip status changed to "+target,id));
+        }
         trips.flush();
         return details(trip);
     }
@@ -109,12 +119,14 @@ public class TripService {
         boolean routeChanged = !stops.equals(trip.getStops().stream().map(TripRequest.StopRequest::from).toList());
         boolean scheduleChanged = !sameInstant(trip.getDepartureDateTime(), request.departureDateTime())
                 || !sameInstant(trip.getEstimatedArrivalDateTime(), request.estimatedArrivalDateTime());
-        if (bookings.existsByTripId(trip.getId()) && (routeChanged || scheduleChanged)) {
+        if ((bookings.existsByTripId(trip.getId()) || packages.existsByTripId(trip.getId())) && (routeChanged || scheduleChanged)) {
             throw new ConflictException("Route and schedule cannot change after a trip has booking history");
         }
         boolean vehicleChanged = !Objects.equals(idOf(trip.getVehicle()), request.vehicleId());
+        boolean trailerChanged = !Objects.equals(trip.getTrailer()==null?null:trip.getTrailer().getId(),request.trailerId());
         long reserved = reservedSeats(trip);
-        if (reserved > 0 && vehicleChanged) {
+        boolean cargoReserved = !packages.findByTripIdAndStatus(trip.getId(),PackageStatus.APPROVED).isEmpty();
+        if ((reserved > 0 || cargoReserved) && (vehicleChanged || trailerChanged)) {
             throw new ConflictException("Vehicle and capacity snapshots are locked while confirmed bookings exist");
         }
         trip.setDepartureDateTime(request.departureDateTime());
@@ -125,17 +137,24 @@ public class TripService {
                 .orElseThrow(() -> new NotFoundException("Driver not found"));
         Vehicle vehicle = request.vehicleId() == null ? null : vehicles.findForUpdateById(request.vehicleId())
                 .orElseThrow(() -> new NotFoundException("Vehicle not found"));
+        boolean driverChanged = !Objects.equals(trip.getDriver()==null?null:trip.getDriver().getId(),request.driverId());
+        User previousDriver = trip.getDriver();
         trip.setDriver(driver);
         trip.setVehicle(vehicle);
+        trip.setTrailer(request.trailerId()==null?null:trailers.findForUpdateById(request.trailerId()).orElseThrow(() -> new NotFoundException("Trailer not found")));
         validateResourceState(trip);
-        if ((driver != null || vehicle != null) && (request.departureDateTime() == null
+        if ((driver != null || vehicle != null || trip.getTrailer()!=null) && (request.departureDateTime() == null
                 || request.estimatedArrivalDateTime() == null)) {
             throw new BadRequestException("Both departure and estimated arrival are required before assigning resources");
         }
-        if (reserved == 0 && (vehicleChanged || trip.getPassengerCapacity() == null)) {
+        if (reserved == 0 && !cargoReserved && (vehicleChanged || trailerChanged || trip.getPassengerCapacity() == null)) {
             snapshot(trip);
         }
         checkOverlaps(trip);
+        if(driverChanged) {
+            notifications.send(previousDriver,"TRIP_ASSIGNMENT_CHANGED","You are no longer assigned to this trip",trip.getId());
+            notifications.send(driver,"TRIP_ASSIGNED","You have been assigned to a trip",trip.getId());
+        }
         if (routeChanged) {
             if (!trip.getStops().isEmpty()) {
                 trip.getStops().clear();
@@ -182,6 +201,7 @@ public class TripService {
                 .orElseThrow(() -> new NotFoundException("Driver not found")));
         trip.setVehicle(vehicles.findForUpdateById(trip.getVehicle().getId())
                 .orElseThrow(() -> new NotFoundException("Vehicle not found")));
+        if(trip.getTrailer()!=null) trip.setTrailer(trailers.findForUpdateById(trip.getTrailer().getId()).orElseThrow(() -> new NotFoundException("Trailer not found")));
         validateResourceState(trip);
         checkOverlaps(trip);
     }
@@ -191,6 +211,8 @@ public class TripService {
         if (driver != null && (driver.getRole() != UserRole.DRIVER || driver.getStatus() != UserStatus.ACTIVE)) {
             throw new BadRequestException("The driver must have an active DRIVER account");
         }
+        if(driver!=null && driverProfiles.findByUserId(driver.getId()).map(p -> !p.isActive()).orElse(false)) throw new BadRequestException("Driver operational profile must be active");
+        if(trip.getTrailer()!=null && trip.getTrailer().getStatus()!=ResourceStatus.ACTIVE) throw new BadRequestException("Trailer must be active");
         if (trip.getVehicle() != null && !trip.getVehicle().isActive()) {
             throw new BadRequestException("The vehicle must be active");
         }
@@ -198,6 +220,7 @@ public class TripService {
 
     private void checkOverlaps(Trip trip) {
         if (trip.getDepartureDateTime() == null || trip.getEstimatedArrivalDateTime() == null) return;
+        if(trip.getTrailer()!=null && trips.countTrailerOverlaps(trip.getId(),trip.getTrailer().getId(),trip.getDepartureDateTime(),trip.getEstimatedArrivalDateTime(),List.of(TripStatus.PLANNED,TripStatus.IN_PROGRESS))>0) throw new ConflictException("Trailer is assigned to an overlapping trip");
         if ((trip.getDriver() != null || trip.getVehicle() != null) && trips.countOverlaps(trip.getId(),
                 trip.getDriver() == null ? null : trip.getDriver().getId(), idOf(trip.getVehicle()),
                 trip.getDepartureDateTime(), trip.getEstimatedArrivalDateTime(),
@@ -210,8 +233,8 @@ public class TripService {
         Vehicle vehicle = trip.getVehicle();
         trip.setPassengerCapacity(vehicle == null ? null :
                 (vehicle.getPassengerCapacity() == null ? 0 : vehicle.getPassengerCapacity()));
-        trip.setCargoVolumeCapacity(vehicle == null || vehicle.getCapacityVolume()==null ? null : vehicle.getCapacityVolume());
-        trip.setCargoWeightCapacity(vehicle == null || vehicle.getCapacityWeight()==null ? null : vehicle.getCapacityWeight());
+        trip.setCargoVolumeCapacity(vehicle == null || vehicle.getCapacityVolume()==null ? null : vehicle.getCapacityVolume() + (trip.getTrailer()==null?0:trip.getTrailer().getVolumeCapacityCm3()));
+        trip.setCargoWeightCapacity(vehicle == null || vehicle.getCapacityWeight()==null ? null : vehicle.getCapacityWeight() + (trip.getTrailer()==null?0:trip.getTrailer().getWeightCapacityKg()));
     }
 
     private void validateSchedule(OffsetDateTime departure, OffsetDateTime arrival) {
@@ -241,6 +264,10 @@ public class TripService {
     private long reservedSeats(Trip trip) { return bookings.sumSeats(trip.getId(), BookingStatus.CONFIRMED); }
     private TripDto publicDto(Trip trip) { return TripDto.from(trip, reservedSeats(trip)); }
     private TripDetailsDto details(Trip trip) {
-        return TripDetailsDto.from(trip, reservedSeats(trip));
+        TripDetailsDto d=TripDetailsDto.from(trip,reservedSeats(trip));
+        var approved=packages.findByTripIdAndStatus(trip.getId(),PackageStatus.APPROVED);
+        return new TripDetailsDto(d.trip(),d.driverId(),d.vehicleId(),d.driver(),d.trailerId(),
+            d.remainingCargoVolumeCm3()-approved.stream().mapToDouble(p -> p.volume().doubleValue()).sum(),
+            d.remainingCargoWeightKg()-approved.stream().mapToDouble(p -> p.weight().doubleValue()).sum());
     }
 }

@@ -108,7 +108,7 @@ export default function TripsPage() {
           </label>
         ) : (
           <label className="filter-field">
-            <span>Seats needed</span>
+            <span>Seats needed (0 for packages)</span>
             <input
               type="number"
               min={0}
