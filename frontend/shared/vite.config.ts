@@ -1,0 +1,2 @@
+import { defineConfig } from 'vite';
+export default defineConfig({define:{"process.env.NODE_ENV":JSON.stringify("production")},build:{target:'es2022',lib:{entry:{"react":"src/react.ts","jsx":"src/jsx.ts","dom":"src/dom.ts","router":"src/router.ts","auth":"src/auth.ts","toast":"src/toast.ts"},formats:['es'],fileName:(_,name)=>name+'.js'},rollupOptions:{output:{chunkFileNames:'chunks/[name]-[hash].js'}}}});

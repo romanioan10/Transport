@@ -16,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($AdminPassword)) {
 }
 $repositoryRoot = if ($PSScriptRoot) { Split-Path $PSScriptRoot -Parent } else { (Get-Location).Path }
 $statePath = Join-Path $repositoryRoot '.verification/demo-seed-state.json'
-$credentialsPath = Join-Path $repositoryRoot 'Backend/.env.demo'
+$credentialsPath = Join-Path $repositoryRoot '.env.demo'
 $groups = @('users', 'vehicles', 'trailers', 'trips', 'bookings', 'packages', 'steps')
 $state = @{ version = 1; baseUrl = $BaseUrl; complete = $false }
 foreach ($group in $groups) { $state[$group] = @{} }
@@ -329,4 +329,4 @@ Verify-Records
 $state.complete = $true
 Save-State
 Write-Output 'Demo dataset created through the API. Existing records and administrator credentials were preserved.'
-Write-Output 'Demo login details are in ignored Backend/.env.demo; no passwords or tokens were printed.'
+Write-Output 'Demo login details are in ignored root .env.demo; no passwords or tokens were printed.'

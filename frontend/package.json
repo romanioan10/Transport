@@ -5,10 +5,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "preview": "vite preview"
+    "dev": "pnpm run build:distributed && node ../scripts/Serve-Microfrontends.mjs",
+    "build": "pnpm run build:distributed",
+    "lint": "pnpm --dir shell run lint",
+    "preview": "node ../scripts/Serve-Microfrontends.mjs",
+    "build:distributed": "pnpm --dir shared run build && pnpm --dir journeys run build && pnpm --dir management run build && pnpm --dir account run build && pnpm --dir shell run build",
+    "build:legacy": "tsc -b && vite build",
+    "dev:legacy": "vite"
   },
   "dependencies": {
     "react": "^19.2.4",

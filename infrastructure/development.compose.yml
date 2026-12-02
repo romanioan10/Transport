@@ -1,0 +1,14 @@
+# Optional host access for native Maven development, integration tests and cutover.
+services:
+  postgres:
+    ports: ['127.0.0.1:5434:5432']
+  kafka:
+    ports: ['127.0.0.1:9094:9094']
+    environment:
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+  rabbitmq:
+    ports: ['127.0.0.1:5672:5672']
+  manifest-function:
+    ports: ['127.0.0.1:8090:8080']
