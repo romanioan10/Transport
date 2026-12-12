@@ -1,0 +1,18 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Operations" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="operations-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="org.transport.BackendApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <envs>
+      <env name="SPRING_CONFIG_IMPORT" value="file:./.env[.properties]" />
+      <env name="DB_URL" value="jdbc:postgresql://localhost:5434/operations" />
+      <env name="DB_USERNAME" value="operations" />
+      <env name="DB_PASSWORD" value="${OPERATIONS_DB_PASSWORD}" />
+      <env name="KAFKA_BOOTSTRAP_SERVERS" value="localhost:9094" />
+    </envs>
+    <method v="2">
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="Start backend infrastructure" run_configuration_type="js.build_tools.npm" />
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

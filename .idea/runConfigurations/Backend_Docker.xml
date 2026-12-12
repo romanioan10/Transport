@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Backend + Docker" type="CompoundRunConfigurationType">
+    <toRun name="Identity" type="SpringBootApplicationConfigurationType" />
+    <toRun name="Operations" type="SpringBootApplicationConfigurationType" />
+    <toRun name="Notifications" type="SpringBootApplicationConfigurationType" />
+    <toRun name="Gateway" type="SpringBootApplicationConfigurationType" />
+    <method v="2" />
+  </configuration>
+</component>

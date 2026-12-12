@@ -5,7 +5,15 @@
 !.env.sample
 
 # IntelliJ / other local editor metadata
-.idea/
+.idea/*
+!.idea/runConfigurations/
+.idea/runConfigurations/*
+!.idea/runConfigurations/Backend_Docker.xml
+!.idea/runConfigurations/Start_backend_infrastructure.xml
+!.idea/runConfigurations/Identity.xml
+!.idea/runConfigurations/Operations.xml
+!.idea/runConfigurations/Notifications.xml
+!.idea/runConfigurations/Gateway.xml
 .vscode/
 *.iml
 *.ipr
