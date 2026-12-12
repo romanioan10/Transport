@@ -29,8 +29,8 @@ try {
   const { createElement: h } = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
   const { MemoryRouter, Routes, Route } = require('react-router-dom');
-  const { default: Dashboard } = await server.ssrLoadModule('/src/pages/OverviewPage.tsx');
-  const { default: Layout } = await server.ssrLoadModule('/src/components/AppLayout.tsx');
+  const { default: Dashboard } = await server.ssrLoadModule('/shell/src/pages/OverviewPage.tsx');
+  const { default: Layout } = await server.ssrLoadModule('/shell/src/components/AppLayout.tsx');
   const now = Date.parse('2026-11-16T10:00:00Z');
   const trip = (id, status, hours, capacity, remainingSeats) => ({
     id, status, departureDateTime: hours === null ? null : new Date(now + hours * 3600000).toISOString(),

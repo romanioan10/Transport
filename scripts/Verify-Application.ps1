@@ -53,6 +53,7 @@ try {
     $pnpmExecutable = if (Get-Command 'pnpm.cmd' -ErrorAction SilentlyContinue) { 'pnpm.cmd' } else { 'pnpm' }
     Invoke-CheckedCommand $pnpmExecutable @('--dir', 'frontend', 'run', 'build:distributed')
     Invoke-CheckedCommand $pnpmExecutable @('--dir', 'frontend/shell', 'run', 'lint')
+    Invoke-CheckedCommand 'node' @('scripts/Test-FrontendRender.mjs')
     Invoke-CheckedCommand 'node' @('--experimental-vm-modules', 'scripts/Test-MicrofrontendModules.mjs')
     Invoke-CheckedCommand 'node' @('--experimental-vm-modules', 'scripts/Test-NotificationSession.mjs')
     Invoke-CheckedCommand 'node' @('scripts/Test-MicrofrontendPreview.mjs')

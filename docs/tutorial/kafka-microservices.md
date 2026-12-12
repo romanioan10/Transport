@@ -228,8 +228,8 @@ need a retention policy, and a single local Kafka broker has no failover. These
 are explicit limits. Keeping capacity decisions in one Operations transaction
 avoids introducing a distributed booking saga merely to increase service count.
 
-Source references: [outbox writer](../../Backend/operations-service/src/main/java/org/transport/service/NotificationService.java),
-[publisher](../../Backend/operations-service/src/main/java/org/transport/event/OutboxPublisher.java),
-[consumer](../../Backend/notification-service/src/main/java/org/transport/event/NotificationConsumer.java),
+Source references: [outbox writer](../../operations-service/src/main/java/org/transport/service/NotificationService.java),
+[publisher](../../operations-service/src/main/java/org/transport/event/OutboxPublisher.java),
+[consumer](../../notification-service/src/main/java/org/transport/event/NotificationConsumer.java),
 [Spring Kafka quick tour](https://docs.spring.io/spring-kafka/reference/4.0/quick-tour.html),
 [Spring Kafka error handling](https://docs.spring.io/spring-kafka/reference/4.0/kafka/annotation-error-handling.html).

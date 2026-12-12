@@ -1,6 +1,6 @@
 # Using the Transport API
 
-Base URL for local development: `http://localhost:8080/api`. After rebuilding/restarting the backend, open `http://localhost:8080/api/swagger-ui.html`; the generated document is at `/api/v3/api-docs`.
+Use `/api` on the frontend URL printed by the startup script. Through the gateway, Swagger UI is available at `/api/docs/<service>/swagger-ui/index.html` and OpenAPI JSON at `/api/docs/<service>/v3/api-docs`, where `<service>` is `identity`, `operations` or `notifications`.
 
 ## Authentication in Swagger
 
@@ -58,4 +58,4 @@ Errors contain `timestamp`, `status`, `error`, `message` and `path`. Validation 
 | 415 | Unsupported request content type |
 | 500 | Unexpected server error with a generic response |
 
-Use `Content-Type: application/json` for JSON bodies. A valid token does not override ownership or capacity rules. A CORS rejection is distinct from login failure: `CORS_ALLOWED_ORIGINS` must contain the browser's exact origin, including its port. The local default permits `http://localhost:5173`; a Vite fallback to `5174` needs a deliberate configuration update or freeing port `5173`.
+Use `Content-Type: application/json` for JSON bodies. A valid token does not override ownership or capacity rules. A CORS rejection is distinct from login failure: `CORS_ALLOWED_ORIGINS` must contain the browser's exact origin, including its port. The development server proxies same-origin `/api` requests to the gateway and supports frontend port fallback automatically. Direct cross-origin API clients must use an allowed origin.

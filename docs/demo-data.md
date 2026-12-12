@@ -54,4 +54,4 @@ Departures are relative to the first seed date (16 November 2026): the first is 
 
 The completed dataset was rerun and verified to make no changes. Rerunning does not reset edited statuses, schedules, payments, passwords or read flags. If a tracked demo record has been deleted, verification reports it rather than recreating data automatically. Preserve the manifest and credentials file when resuming a partial run. There is no automatic database wipe or demo cleanup.
 
-See the [reviewed plan and API verification results](plans/demo-data.md).
+Run [local verification](testing.md) after seeding the demo data.

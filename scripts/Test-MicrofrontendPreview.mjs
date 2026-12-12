@@ -95,6 +95,9 @@ try{
 }finally{
   gateway.closeAllConnections();
   await new Promise(resolve=>gateway.close(resolve));
-  await Promise.all(blockers.map(server=>new Promise(resolve=>server.close(resolve))));
+  await Promise.all(blockers.map(server=>new Promise(resolve=>{
+    server.close(resolve);
+    server.closeAllConnections();
+  })));
   rmSync(runtimeFile,{force:true});rmdirSync(runtimeDirectory);
 }

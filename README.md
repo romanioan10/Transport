@@ -30,7 +30,6 @@ frontend/
   management/                   Fleet, trailers, people, driver operations, assignments
   account/                      Profile and notification inbox
   shared/                       Single React/router/auth/toast runtime
-  src/                          Original frontend retained for comparison
 functions/trip-manifest/         OpenFaaS watchdog function and pure-function tests
 infrastructure/                 NGINX, database initialization, native-development override
 scripts/                        Setup, cutover, artifact and distributed acceptance checks
@@ -161,6 +160,9 @@ in a separate terminal:
 pnpm --dir frontend dev
 ```
 
+You can also run `pnpm dev` directly from the repository root; the root package
+forwards frontend commands to `frontend/`.
+
 The frontend builds and starts itself, trying 5173, 5174, 5175 and onward.
 It automatically discovers the launcher's healthy gateway from ignored root
 `.transport-backend.properties`, including backend port fallback or a restart.
@@ -279,8 +281,7 @@ hot module reload. It tries 5173, 5174, and onward until it binds a free port an
 prints the actual URL. `DEV_PORT` changes the starting port; `pnpm run preview`
 uses the same server and fallback. When the API is in Compose, set
 `DEV_API_TARGET` to the URL printed by `Start-Platform.ps1`; otherwise its native
-gateway default is appropriate. `dev:legacy` and `build:legacy` retain the original frontend
-for acceptance comparison. The shared runtime is a versioned deployment contract: deploy compatible
+gateway default is appropriate. The shared runtime is a versioned deployment contract: deploy compatible
 shared exports with remotes and shell. [Frontend contracts](docs/api/contracts.md)
 
 Browser API requests use relative `/api` URLs, so changing the frontend port
@@ -299,6 +300,7 @@ gateway address for discovery, including when the backend port also changes.
 mvn -B clean verify
 pnpm --dir frontend run build:distributed
 pnpm --dir frontend/shell run lint
+node scripts/Test-FrontendRender.mjs
 node --experimental-vm-modules scripts/Test-MicrofrontendModules.mjs
 node scripts/Test-MicrofrontendPreview.mjs
 node --test functions/trip-manifest/handler.test.mjs
@@ -316,8 +318,7 @@ schema. With no database URL that test is explicitly skipped.
 The distributed test exercises role restrictions, overbooking rejection, parcel
 approval, RabbitMQ/FaaS report generation, Kafka inbox delivery, notification
 ownership, bearer-authenticated SSE, remote assets and both gateway instances.
-The [CI workflow](.github/workflows/verify.yml) runs these checks in an ephemeral
-Compose deployment; it has been authored but has not run from this workspace.
+Run these checks locally against a Compose deployment. GitHub Actions are not configured.
 
 To demonstrate load balancing directly:
 
@@ -343,15 +344,12 @@ OpenAPI JSON is at the matching `/api/docs/<service>/v3/api-docs`. Use the Autho
 button with a login token for protected operations. The internal directory is
 never routed publicly.
 
-- [Baseline source inventory](docs/architecture/baseline-analysis.md)
-- [Analysis and reviewed implementation plan](docs/architecture/migration-plan.md)
 - [C4 and UML diagrams](docs/diagrams/architecture.md)
 - [Ownership, events, queues and consistency](docs/architecture/architecture.md)
 - [API and frontend contracts](docs/api/contracts.md)
 - [Assignment evidence checklist](docs/assignment-requirements.md)
 - [Three-page Kafka tutorial](docs/tutorial/kafka-microservices.md)
 - [Verification results and outstanding acceptance](docs/verification.md)
-- [Original application instructions](docs/legacy-running.md)
 
 ## Troubleshooting
 

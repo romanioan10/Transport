@@ -1,73 +1,41 @@
-# React + TypeScript + Vite
+# TransportApp frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The frontend has five independently built applications:
 
-Currently, two official plugins are available:
+| Package | Responsibility |
+|---|---|
+| shell | Navigation, authentication, dashboard and notification stream |
+| journeys | Trips, bookings, packages and manifests |
+| management | Fleet, trailers, people, assignments and driver operations |
+| account | Profile and notification inbox |
+| shared | Shared React, router, authentication and toast runtime |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+With Node 24 and pnpm 10.11.0, run from the repository root:
 
-## React Compiler
+~~~powershell
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend dev
+~~~
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+From the repository root, `pnpm dev` also starts the frontend.
 
-## Expanding the ESLint configuration
+Development builds all five packages, then serves them on an available loopback
+port starting at 5173. Rebuild and reload after source changes; this server does
+not provide hot module replacement. DEV_PORT sets the starting port. The API
+proxy discovers the backend launcher automatically; DEV_API_TARGET overrides its
+address. These settings are process environment variables.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+~~~powershell
+pnpm --dir frontend run build
+pnpm --dir frontend run lint
+pnpm --dir frontend preview
+# Build a single package after installing dependencies:
+pnpm --dir frontend/journeys run build
+~~~
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Each package has its own Dockerfile. Root Compose deploys them behind NGINX.
+The shell loads remote entrypoints from /mfe/<area>/remote.js; shared runtime
+modules are served under /shared/.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+See [startup instructions](../README.md), [runtime contracts](../docs/api/contracts.md)
+and [local verification](../docs/testing.md).
