@@ -2,9 +2,6 @@
 import {spawn} from 'node:child_process';
 import http from 'node:http';
 import {once} from 'node:events';
-import {mkdtempSync,writeFileSync,rmSync,rmdirSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import path from 'node:path';
 
 // Model the backend's existing, narrow CORS policy. Mutations from a fallback
 // frontend used to arrive with its Origin header and fail here with HTTP 403.
@@ -22,9 +19,6 @@ const gateway=http.createServer(async(req,res)=>{
 });
 await new Promise((resolve,reject)=>{gateway.once('error',reject);gateway.listen(0,'127.0.0.1',resolve);});
 const target=`http://127.0.0.1:${gateway.address().port}`;
-const runtimeDirectory=mkdtempSync(path.join(tmpdir(),'transport-preview-'));
-const runtimeFile=path.join(runtimeDirectory,'backend.properties');
-writeFileSync(runtimeFile,`pid=${process.pid}\ngateway=${target}\n`);
 const blockers=[];
 async function occupy(port){
   const server=http.createServer();
@@ -36,9 +30,9 @@ async function occupy(port){
     // An existing application already makes this port unavailable. Leave it alone.
   }
 }
-async function verifyFrontend(minimumPort,discover=false){
+async function verifyFrontend(minimumPort){
   const child=spawn(process.execPath,['scripts/Serve-Microfrontends.mjs'],{
-    env:{...process.env,DEV_PORT:'5173',DEV_API_TARGET:discover?'':target,TRANSPORT_RUNTIME_FILE:runtimeFile},stdio:['ignore','pipe','pipe']});
+    env:{...process.env,DEV_PORT:'5173',DEV_API_TARGET:target},stdio:['ignore','pipe','pipe']});
   const exited=once(child,'exit');
   let timer,stderr='';child.stderr.on('data',data=>{stderr+=data;});
   try{
@@ -83,7 +77,7 @@ async function verifyFrontend(minimumPort,discover=false){
     assert.match(await sse.text(),/"connected":true/);
     const foreign=await fetch(base+'/api/probe',{method:'POST',headers:{Origin:'https://unrelated.example'},body:'{}'});
     assert.equal(foreign.status,403,'Unrelated browser origins still pass through backend CORS');
-    console.log(`PASS port ${port}: frontend assets, authenticated GET/POST/PUT/DELETE, request bodies, localhost origin, SSE and cross-origin rejection via ${discover?'discovered':'explicit'} gateway ${target}`);
+    console.log(`PASS port ${port}: frontend assets, authenticated GET/POST/PUT/DELETE, request bodies, localhost origin, SSE and cross-origin rejection via gateway ${target}`);
     return port;
   }finally{
     clearTimeout(timer);child.kill();await exited;
@@ -91,7 +85,7 @@ async function verifyFrontend(minimumPort,discover=false){
 }
 try{
   await occupy(5173);const firstPort=await verifyFrontend(5174);
-  await occupy(5174);await occupy(firstPort);await verifyFrontend(Math.max(5175,firstPort+1),true);
+  await occupy(5174);await occupy(firstPort);await verifyFrontend(Math.max(5175,firstPort+1));
 }finally{
   gateway.closeAllConnections();
   await new Promise(resolve=>gateway.close(resolve));
@@ -99,5 +93,4 @@ try{
     server.close(resolve);
     server.closeAllConnections();
   })));
-  rmSync(runtimeFile,{force:true});rmdirSync(runtimeDirectory);
 }

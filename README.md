@@ -16,12 +16,11 @@ See [verification evidence and remaining work](docs/verification.md).
 ## Repository
 
 ```text
-pom.xml                         Shared Maven parent, service aggregator and run command
+pom.xml                         Shared Maven parent, service aggregator
 identity-service/               Accounts, credentials, roles, driver profiles
 operations-service/             Fleet, assignments, trips, bookings, parcels, reports
 notification-service/           Durable inbox, read state, authenticated SSE
 api-gateway/                    Secured routing; two instances in Compose
-launcher/                       Depends on service JARs; supervises independent local JVMs
 Dockerfile                      Shared service image recipe, selected with SERVICE build argument
 docker-compose.yml              Whole distributed stack, independent processes
 frontend/
@@ -39,8 +38,7 @@ docs/                           Architecture, diagrams, API contracts, tutorial,
 Each backend module produces its own executable JAR and owns its dependencies.
 The root combines shared versions, dependency management, compiler settings and
 aggregation of every module's Maven lifecycle. Each module inherits directly
-from this POM. The launcher declares the service artifact dependencies and starts
-their separate processes. Frontend packages remain Node projects outside Maven.
+from this POM. Frontend packages remain Node projects outside Maven.
 
 ## Architecture and choices
 
@@ -122,88 +120,28 @@ follow the [guarded cutover procedure](docs/architecture/data-cutover.md).
 
 ## Native development and independent builds
 
-In IntelliJ, import the root `pom.xml` as the Maven project. The Maven tool window
-should show **TransportApp Service Root Aggregator**, its Lifecycle, Plugins,
-Dependencies and Repositories, and the five named service/launcher modules below
-it. The root follows the reference's combined parent/aggregator layout, with
-shared test dependencies, managed application versions and build plugins.
-If an existing IDE session still shows separate service roots or the deleted
-`Backend/pom.xml`, reopen TransportApp and use **Reload All Maven Projects**.
-The local IntelliJ Maven link has been changed to the root POM only; `.idea`
-remains ignored. For a fresh checkout, open the root POM as a Maven project.
+### Run the backend in IntelliJ IDEA
 
-For the local Maven workflow, run these two commands from **TransportApp/**:
+Open the root `pom.xml` as a Maven project, select project SDK 21 and reload Maven.
+With IntelliJ's Spring Boot plugin enabled, the Run dropdown includes a **Spring Boot**
+configuration for each service. Choose **Identity**, **Operations**, **Notifications**
+or **Gateway** to run or debug one service. For the whole backend, select **Backend + Docker** under
+**Run ? Edit Configurations ? Compound**, then click **Run** or **Debug**.
 
-```powershell
-mvn clean install
-mvn -N exec:exec
-```
+This configuration uses IntelliJ's Node.js support and the Docker Desktop CLI.
+Its before-launch task starts Docker Desktop, waits for PostgreSQL, Kafka,
+RabbitMQ and the manifest function to be healthy, then initializes the Kafka
+topics. Once that succeeds, IntelliJ launches all four Spring Boot services.
+Open [gateway health](http://localhost:8080/actuator/health) after startup.
+Stopping the Java sessions leaves the containers running for the next launch.
+Use the existing root `.env`. On a fresh checkout, fill it as described above.
 
-The root is both the shared parent and main service aggregator. Service artifact
-versions are declared centrally in its `dependencyManagement`; the launcher's
-direct dependencies determine service build order. `clean install` runs the full reactor lifecycle,
-including tests, executable service JARs and launcher artifact collection into
-`launcher/target/services`. Running
-`mvn` without goals also defaults to `install`.
-
-The second command invokes the root's run configuration using Maven's own JDK.
-`-N` runs the entry point once at the root rather than executing the run goal in
-every module. The dedicated launcher remains available with
-`mvn -pl launcher exec:exec`. The launcher loads root `.env`
-(process environment takes precedence), starts the Docker
-infrastructure, and runs Identity, Operations, Notifications and Gateway as
-separate JVM processes. It waits for health checks and prints the gateway URL.
-The launcher starts only backend services and infrastructure. Start the frontend
-in a separate terminal:
-
-```powershell
-pnpm --dir frontend dev
-```
-
-You can also run `pnpm dev` directly from the repository root; the root package
-forwards frontend commands to `frontend/`.
-
-The frontend builds and starts itself, trying 5173, 5174, 5175 and onward.
-It automatically discovers the launcher's healthy gateway from ignored root
-`.transport-backend.properties`, including backend port fallback or a restart.
-`DEV_API_TARGET` overrides discovery when targeting another backend. The launcher
-does not require Node, pnpm or frontend dependencies. Ctrl+C stops backend processes;
-infrastructure/data remain available until `docker compose stop`.
-
-In IntelliJ, select the shared **TransportApp** run configuration. It runs root
-Maven `package` before starting `LauncherApplication`, so the executable service
-JARs are rebuilt rather than reusing stale copies. Its working directory is the
-repository root. This is the recommended single-click entry point; the launcher
-coordinates infrastructure, readiness checks, addresses and shutdown. Individual
-service configurations remain useful when debugging one service.
-
-Backend setup requires JDK 21, Maven, Docker Desktop, and root `.env`
-created by `scripts/Initialize-Microservices.ps1`. Configure admin bootstrap in
-`.env` as described above. Backend ports 8080â€“8083 are preferred defaults. If one
-is occupied or reserved by Windows, the launcher selects an available port and
-prints it. It reserves distinct ports while preparing the service processes and
-passes the selected addresses to Identity clients, gateway routes, health checks
-and the frontend proxy. Existing processes are left running. Optional root `.env`
-settings `GATEWAY_PORT`, `IDENTITY_PORT`, `OPERATIONS_PORT`, and `NOTIFICATION_PORT`
-change the preferred ports. Read the printed gateway URL instead of
-assuming a fixed port. Choose one full-stack startup at a time to avoid running
-duplicate application stacks against the same databases.
-Frontend setup separately requires Node 24 and dependencies installed with
-`pnpm --dir frontend install --frozen-lockfile`. `DEV_PORT` changes its starting
-port (5173 by default). The `.env` loader accepts plain or quoted `NAME=value` entries and
-full-line comments; it does not expand shell expressions.
-
-With Java 21 on PATH, the packaged launcher can also be started directly:
-
-```powershell
-java -jar launcher/target/launcher-1.0-SNAPSHOT.jar
-# Reuse infrastructure you already started:
-java -jar launcher/target/launcher-1.0-SNAPSHOT.jar --skip-infrastructure
-```
-
-The launcher is development orchestration; service application code remains
-independent. Its runtime dependencies establish Maven's build order without
-putting one service's application classes into another service.
+The three database-backed configurations import credentials from the ignored root
+`.env` as Spring properties. They connect to PostgreSQL on port 5434. Operations
+and Notifications connect to Kafka on 9094. The four JVMs use fixed ports
+8080 (Gateway), 8081 (Identity), 8082 (Operations) and 8083 (Notifications).
+The separate **TransportApp** configuration runs the entire containerized stack.
+Stop that stack before switching to native backend development.
 
 Install JDK 21, Maven 3.9+, Node 24 and pnpm 10.11.0. Check `mvn -version` to
 confirm Maven's JDK. Build all backend modules from the repository root:
@@ -255,7 +193,7 @@ $env:KAFKA_BOOTSTRAP_SERVERS='localhost:9094'
 mvn -f operations-service/pom.xml spring-boot:run
 ```
 
-Use the launcher above, or separate terminals/IDE run configurations for each native service. A
+Use separate terminals/IDE run configurations for each native service. A
 service is independently executable, but database, messaging and upstream
 dependencies still need to be reachable. For a single-command start of every
 component, use `scripts/Start-Platform.ps1` above. To rebuild/restart just one
@@ -274,8 +212,8 @@ pnpm --dir frontend/journeys run build
 
 Serve the built applications through NGINX/Compose, or run `pnpm --dir frontend dev`
 for the loopback-only development server. It serves the distributed build and
-proxies API/SSE to `DEV_API_TARGET`, the discovered launcher gateway, or
-localhost:8080 as a fallback; rebuild a changed
+proxies API/SSE to `DEV_API_TARGET` or to the default native gateway at
+127.0.0.1:8080; rebuild a changed
 microfrontend and reload the browser. This static-build development mode has no
 hot module reload. It tries 5173, 5174, and onward until it binds a free port and
 prints the actual URL. `DEV_PORT` changes the starting port; `pnpm run preview`
@@ -291,8 +229,7 @@ Spring from treating a proxied same-origin mutation as a disallowed cross-origin
 request from port 5174, 5175, or later. Foreign origins are forwarded unchanged
 and remain subject to backend CORS. The server prints the API proxy target
 alongside the selected frontend URL. Restart the frontend process after changing
-its proxy code or `DEV_API_TARGET`. The backend launcher publishes its selected
-gateway address for discovery, including when the backend port also changes.
+its proxy code or `DEV_API_TARGET`.
 
 ## Tests and demonstrations
 
@@ -348,7 +285,7 @@ never routed publicly.
 - [Ownership, events, queues and consistency](docs/architecture/architecture.md)
 - [API and frontend contracts](docs/api/contracts.md)
 - [Assignment evidence checklist](docs/assignment-requirements.md)
-- [Three-page Kafka tutorial](docs/tutorial/kafka-microservices.md)
+- [Kafka event streaming tutorial](docs/tutorial/kafka-event-streaming.md)
 - [Verification results and outstanding acceptance](docs/verification.md)
 
 ## Troubleshooting

@@ -12,13 +12,12 @@
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>TransportApp Service Root Aggregator</name>
-    <description>Shared build parent, service aggregator and local application entry point</description>
+    <description>Shared build parent, service aggregator</description>
     <modules>
         <module>identity-service</module>
         <module>operations-service</module>
         <module>notification-service</module>
         <module>api-gateway</module>
-        <module>launcher</module>
     </modules>
     <properties>
         <java.version>21</java.version>
@@ -27,7 +26,6 @@
         <spring-cloud.version>2025.1.1</spring-cloud.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -71,11 +69,6 @@
                 <artifactId>api-gateway</artifactId>
                 <version>${project.version}</version>
             </dependency>
-            <dependency>
-                <groupId>org.transport</groupId>
-                <artifactId>launcher</artifactId>
-                <version>${project.version}</version>
-            </dependency>
         </dependencies>
     </dependencyManagement>
     <!-- Shared test dependency; service-specific runtime dependencies stay in their modules. -->
@@ -106,22 +99,5 @@
                 </plugin>
             </plugins>
         </pluginManagement>
-        <plugins>
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>${exec-maven-plugin.version}</version>
-                <inherited>false</inherited>
-                <configuration>
-                    <executable>${java.home}/bin/java</executable>
-                    <workingDirectory>${project.basedir}</workingDirectory>
-                    <inheritIo>true</inheritIo>
-                    <arguments>
-                        <argument>-jar</argument>
-                        <argument>${project.basedir}/launcher/target/launcher-${project.version}.jar</argument>
-                    </arguments>
-                </configuration>
-            </plugin>
-        </plugins>
     </build>
 </project>

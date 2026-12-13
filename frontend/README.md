@@ -22,8 +22,7 @@ From the repository root, `pnpm dev` also starts the frontend.
 Development builds all five packages, then serves them on an available loopback
 port starting at 5173. Rebuild and reload after source changes; this server does
 not provide hot module replacement. DEV_PORT sets the starting port. The API
-proxy discovers the backend launcher automatically; DEV_API_TARGET overrides its
-address. These settings are process environment variables.
+proxy defaults to http://127.0.0.1:8080. Set DEV_API_TARGET to use another address. These settings are process environment variables.
 
 ~~~powershell
 pnpm --dir frontend run build

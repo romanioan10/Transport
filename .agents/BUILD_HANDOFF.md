@@ -1,5 +1,15 @@
 # Build handoff: resume here
 
+## Tutorial authoring - 13 December 2026
+
+Added [Kafka event streaming tutorial](../docs/tutorial/kafka-event-streaming.md)
+at the user's request for the grade P assignment and linked it from README.
+It traces the existing transactional outbox, Kafka publication, inbox
+deduplication, and recovery behavior, with startup and observation instructions.
+Verified the public repository URL and checked examples against source at
+`ed0e015`. Docker startup, the acceptance scenario, and the outage experiment
+were not run during tutorial authoring. Earlier staged deletions remain intact.
+
 Updated: 1 November 2026, after the user's scope change. **Foundation configuration complete; stop here and wait for the user to continue.** The larger milestone 1 remains incomplete.
 
 ## Latest user direction — overrides the earlier autonomous roadmap

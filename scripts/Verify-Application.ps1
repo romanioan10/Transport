@@ -38,7 +38,7 @@ try {
     $mavenExecutable = if (Get-Command 'mvn.cmd' -ErrorAction SilentlyContinue) { 'mvn.cmd' } else { 'mvn' }
     Invoke-CheckedCommand $mavenExecutable $mavenArguments
 
-    foreach ($module in @('identity-service', 'operations-service', 'notification-service', 'api-gateway', 'launcher')) {
+    foreach ($module in @('identity-service', 'operations-service', 'notification-service', 'api-gateway')) {
         $reports = @(Get-ChildItem -LiteralPath (Join-Path $repositoryRoot "$module/target/surefire-reports") -Filter 'TEST-*.xml' -File)
         if (-not $reports.Count) { throw "No test reports for $module." }
     }
